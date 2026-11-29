@@ -18,7 +18,7 @@ int main(void)
         BeginDrawing();
             ClearBackground(RAYWHITE);
             DrawCircleV(ball, 20, MAROON);
-            DrawText("raylib is working", 230, 40, 30, DARKGRAY);
+            DrawText("raylib working", 230, 40, 30, DARKGRAY);
             DrawFPS(10, 10);
         EndDrawing();
     }
