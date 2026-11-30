@@ -8,7 +8,7 @@ using namespace std;
 // Size of one parking bay on the screen (in pixels)
 const int SLOT_WIDTH  = 78;
 const int SLOT_HEIGHT = 56;
-const int SLOT_GAP    = 8;
+const int SLOT_GAP    = 8; //8 pixels of empty space between neighbouring bays, so they look separate.
 
 const int SCREEN_WIDTH  = 1000;
 const int COLS = 10;
