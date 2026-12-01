@@ -64,9 +64,6 @@ void (*menuHandlers[4])() = { openDriverEntry, openDriverExit, openViewTicket, o
 // else if (choice == 2) openViewTicket();
 // else if (choice == 3) openAttendantPin();
 
-
-
-
 // Button texts and colours for the main menu (index 4 = Quit)
 string menuLabels[5] = { "Driver Entry", "Driver Exit", "View Ticket", "Attendant Mode", "Quit" };
 Color  menuColors[5] = { DARKGREEN, MAROON, DARKBLUE, DARKPURPLE, DARKGRAY };
