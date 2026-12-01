@@ -25,6 +25,7 @@ const int SCREEN_PIN = 8;                       // attendant PIN dialog
 const int MAP_X = (SCREEN_WIDTH - (COLS * (SLOT_WIDTH + SLOT_GAP) - SLOT_GAP)) / 2;  // the empty gap basically on left and right
 
 // MENU HANDLERS - each one simply opens a screen
+// Will be later used in this program 
 void openDriverEntry() {                      // Driver entry button
     string inputText = "";  
     bool wantsDisabledSlot = false;
@@ -56,6 +57,8 @@ void openAttendantPin()                   // Attendant Mode
 
 
 int main(){
+
+    openViewTicket();
     
     return 0;
 }
