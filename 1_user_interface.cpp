@@ -22,7 +22,7 @@ const int SCREEN_EXIT = 5;                      // driver exit
 const int SCREEN_PIN = 8;                       // attendant PIN dialog
 
 // Left edge of the map so that it sits in the middle of the window
-const int MAP_X = (SCREEN_WIDTH - (COLS * (SLOT_WIDTH + SLOT_GAP) - SLOT_GAP)) / 2;
+const int MAP_X = (SCREEN_WIDTH - (COLS * (SLOT_WIDTH + SLOT_GAP) - SLOT_GAP)) / 2;  // the empty gap basically on left and right
 
 // MENU HANDLERS - each one simply opens a screen
 void openDriverEntry() {
