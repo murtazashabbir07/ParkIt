@@ -1,6 +1,6 @@
 #include <iostream>
 #include "raylib.h"     // Graphics library (window, shapes, text, mouse)
-#include <fstream>      // ifstream / ofstream (file handling)
+#include <fstream>      // file handling
 #include <string>
 #include <ctime>        // time(), localtime() for date and time
 using namespace std;
@@ -54,11 +54,27 @@ void openAttendantPin()                   // Attendant Mode
     int currentScreen = SCREEN_PIN;
 }
 
+// menuHandlers[0]() is the same as calling openDriverEntry(), and so on.
+
+void (*menuHandlers[4])() = { openDriverEntry, openDriverExit, openViewTicket, openAttendantPin };   // menuHandlers[4] is a array of 4 elements
+
+// Replacement of:
+// if      (choice == 0) openDriverEntry();
+// else if (choice == 1) openDriverExit();
+// else if (choice == 2) openViewTicket();
+// else if (choice == 3) openAttendantPin();
+
+
+
+
+// Button texts and colours for the main menu (index 4 = Quit)
+string menuLabels[5] = { "Driver Entry", "Driver Exit", "View Ticket", "Attendant Mode", "Quit" };
+Color  menuColors[5] = { DARKGREEN, MAROON, DARKBLUE, DARKPURPLE, DARKGRAY };
 
 
 int main(){
 
-    openViewTicket();
+    
     
     return 0;
 }
