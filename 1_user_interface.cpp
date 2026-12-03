@@ -14,6 +14,10 @@ const int SCREEN_WIDTH  = 1000;
 const int COLS = 10;
 const int ROWS = 5;      
 
+// Rates
+double standardRate    = 100.0;
+double disabledRate    = 50.0;
+
 // Screen numbers (which screen is showing right now).
 // ALL of them are also used by the switch inside main() in Part 4.
 const int SCREEN_ENTRY = 1; 
