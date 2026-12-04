@@ -5,69 +5,96 @@
 #include <ctime>        // time(), localtime() for date and time
 using namespace std;
 
-// Size of one parking bay on the screen (in pixels)
-const int SLOT_WIDTH  = 78;
-const int SLOT_HEIGHT = 56;
-const int SLOT_GAP    = 8; //8 pixels of empty space between neighbouring bays, so they look separate.
+// Declaring/Initialising all the constants
+const int SCREEN_W = 1000;   // window width (pixels)
+const int ROWS = 5;        // parking rows (R1-R5)
+const int COLS = 10;     // each row has 10 bays (columns) (C1-C10)
+const int SLOT_VACANT   = 0;     // free standard bay (green)
+const int SLOT_OCCUPIED = 1;         // a car is parked (red)
+const int SLOT_DISABLED = 2;      // free disabled bay (blue) - row R1 only
+const int MAP_X = 70;               // left edge of the map
+const int MAP_Y = 170;      // top edge of the map
+const int BAY_W = 80;         // width of one bay
+const int BAY_H = 50;                // height of one bay
+const int GAP   = 6;              // space between two bays
+const int SCREEN_MAIN = 0;      // welcome screen
+const int SCREEN_ENTRY = 1;    // type car number, choose auto / manual
+const int SCREEN_VIEW = 4;      // "View Ticket" search
+const int SCREEN_EXIT = 5;      // driver exit
+const int SCREEN_PIN  = 8;      // attendant PIN
 
-const int SCREEN_WIDTH  = 1000;
-const int COLS = 10;
-const int ROWS = 5;      
+// Declaring/Initialising global varibales
+int parkingGrid[ROWS][COLS];         // the whole car parking
+int carCount = 0;                 // how many cars are parked now (Position of arrays in use)
+double standardRate = 100;           // Rs per hour, standard bay
+double disabledRate = 50;            // Rs per hour, disabled bay
+int currentScreen = SCREEN_MAIN;  // which screen is showing (welcome screen)
+bool running = true;         // false = the program stops (when quit is set to false the program will stop running)
+string typed = "";           // text typed in the current text box (can be car number or PIN)
+bool needDisabled = false;        // driver ticked "I need a disabled bay", then it becomes true
+string message = "";           // message shown at the bottom (Can be an erroe message as well. For example "Wrong PIN")
 
-// Screen numbers (which screen is showing right now).
-// ALL of them are also used by the switch inside main() in Part 4.
-const int SCREEN_ENTRY = 1; 
-const int SCREEN_VIEW_TICKET = 4;               // "View Ticket" search box
-const int SCREEN_EXIT = 5;                      // driver exit
-const int SCREEN_PIN = 8;                       // attendant PIN dialog
+// Below are some helper functions (shared code) which other members (parts) might have to use in their code depending on the requirement
 
-// Left edge of the map so that it sits in the middle of the window
-const int MAP_X = (SCREEN_WIDTH - (COLS * (SLOT_WIDTH + SLOT_GAP) - SLOT_GAP)) / 2;  // the empty gap basically on left and right
-
-// MENU HANDLERS - each one simply opens a screen
-// Will be later used in this program 
-void openDriverEntry() {                      // Driver entry button
-    string inputText = "";  
-    bool wantsDisabledSlot = false;
-    string statusMessage = "";
-    int currentScreen = SCREEN_ENTRY;
+// true if the mouse is inside the rectangle (x, y, w, h)
+bool isMouseOver(int x, int y, int w, int h){
+    int mx = GetMouseX();
+    int my = GetMouseY();
+    if (mx >= x && mx <= x + w && my >= y && my <= y + h)  // checking if the coordinates lies inside the defined boundries
+        return true;             
+    else
+        return false;
 }
 
-void openDriverExit()                        // Driver exit button
+// Draws a button (w pixels wide). Returns true when it is clicked.
+bool button(string text, int x, int y, int w){  // x and y are position of the width
+    DrawRectangle(x, y, w, 45, DARKBLUE);       // Draws the button which is a dark blue rectangle w pixel wide and 45 pixels tall
+    DrawText(text.c_str(), x + 12, y + 12, 22, WHITE);  // turns string text from c++ into plain text form raylib needs
+    if (isMouseOver(x, y, w, 45) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) // checks if mouse is hovering and was pressed on this frame
+        return true;
+    else
+        return false;
+}
+
+// Dark blue title bar at the top of a screen
+void drawTitle(string title){   // takes the title text
+    DrawRectangle(0, 0, SCREEN_W, 60, DARKBLUE);  // draws a rectangle starting from the top (0,0) 
+    DrawText(title.c_str(), 20, 15, 30, WHITE);   // writes the title in white in size 30
+}
+
+// 7 -> "07"
+string twoDigits(int number){
+    if (number < 10)   // if the number is below 10, then just put a 0 infront of it after turning it into string
+        return "0" + to_string(number);
+    else
+        return to_string(number);
+}
+
+// time -> "03/12/2026"
+string dateText(time_t value){
+    tm *t = localtime(&value);               // pointer to day, month, year ...
+    return twoDigits(t->tm_mday) + "/" + twoDigits(t->tm_mon + 1) + "/" + to_string(t->tm_year + 1900);
+}
+
+// time -> "14:05:09"
+string timeText(time_t value){
+    tm *t = localtime(&value);
+    return twoDigits(t->tm_hour) + ":" + twoDigits(t->tm_min) + ":" + twoDigits(t->tm_sec);
+}
+
+// 150 -> "Rs. 150"
+string moneyText(double amount) {
+    return "Rs. " + to_string((int)amount); // "int" drops the decimals and to_string turns it into text
+}
+
+// What an EMPTY bay looks like: row 0 (R1) = disabled, other rows = standard
+int emptyValue(int row)
 {
-   string inputText = "";
-   string statusMessage = "";
-   int currentScreen = SCREEN_EXIT;
+    if (row == 0)
+        return SLOT_DISABLED;  // assigning row 1 completely to disabled parking
+    else
+        return SLOT_VACANT;   // all other rows are assigned to standard parking
 }
-
-void openViewTicket()                       // View ticket button
-{
-    string inputText = "";
-    string statusMessage = "";
-    int currentScreen = SCREEN_VIEW_TICKET;
-}
-
-void openAttendantPin()                   // Attendant Mode
-{
-    string inputText = "";
-    string statusMessage = "";
-    int currentScreen = SCREEN_PIN;
-}
-
-// menuHandlers[0]() is the same as calling openDriverEntry(), and so on.
-
-void (*menuHandlers[4])() = { openDriverEntry, openDriverExit, openViewTicket, openAttendantPin };   // menuHandlers[4] is a array of 4 elements
-
-// Replacement of:
-// if      (choice == 0) openDriverEntry();
-// else if (choice == 1) openDriverExit();
-// else if (choice == 2) openViewTicket();
-// else if (choice == 3) openAttendantPin();
-
-// Button texts and colours for the main menu (index 4 = Quit)
-string menuLabels[5] = { "Driver Entry", "Driver Exit", "View Ticket", "Attendant Mode", "Quit" };
-Color  menuColors[5] = { DARKGREEN, MAROON, DARKBLUE, DARKPURPLE, DARKGRAY };
-
 
 int main(){
 
