@@ -190,7 +190,7 @@ void addToLog(string line)
     log << line << endl;
     log.close();
 }
-// ----------------------------- PIN SCREEN -----------------------------
+//PIN SCREEN
 void drawPinScreen()
 {
     drawTitle("Attendant Login");
@@ -218,7 +218,7 @@ void drawPinScreen()
     if (button("Back", 100, 270, 120))
         currentScreen = SCREEN_MAIN;
 }
-// --------------------------- ATTENDANT SCREEN -------------------------
+//ATTENDANT SCREEN
 // Blocks or unblocks ONE bay through a pointer to it
 void toggleBay(int *bay, int row)
 {
