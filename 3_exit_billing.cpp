@@ -131,6 +131,153 @@ int emptyValue(int row)
     else
         return SLOT_VACANT;
 }
+
+int    leavingCar = -1;              // index of the car that is leaving
+time_t calcStart  = 0;               // when "Calculating fare..." started
+time_t receiptStart = 0;             // when the receipt appeared
+// The bill is copied here, because the car is removed from the arrays first.
+string billCar, billSlot, billDate, billBooked, billExit;
+int    billHours = 0;
+double billFare  = 0;
+
+int findCar(string car)
+{
+    string *ticketPtr = ticketNumbers;           // start at ticketNumbers[0]
+    for (int i = 0; i < carCount; i++)
+    {
+        if (*ticketPtr == car)
+            return i;
+        ticketPtr++;                             // move to the next car
+    }
+    return -1;
+}
+
+// Returns the index of the car parked in this slot, or -1
+int findCarInSlot(int slot)
+{
+    int *slotPtr = assignedSlots;
+    for (int i = 0; i < carCount; i++)
+    {
+        if (*slotPtr == slot)
+            return i;
+        slotPtr++;
+    }
+    return -1;
+}
+
+// Removes a car: every car after it moves one place to the left
+void removeCar(int index)
+{
+    for (int i = index; i < carCount - 1; i++)
+    {
+        ticketNumbers[i] = ticketNumbers[i + 1];
+        assignedSlots[i] = assignedSlots[i + 1];
+        entryTimes[i]    = entryTimes[i + 1];
+        entryDates[i]    = entryDates[i + 1];
+    }
+    carCount--;
+}
+// FARES: two price rules with the SAME shape (for the function pointer)
+double standardFare(double hours, double rate)
+{
+    return hours * rate;
+}
+
+double disabledFare(double hours, double rate)   // never more than 8 hours
+{
+    if (hours > 8)
+        hours = 8;
+    return hours * rate;
+}
+
+// Every started hour is charged, minimum 1 hour (entry, exit: by value)
+int billedHours(time_t entry, time_t exit)
+{
+    int seconds = (int)(exit - entry);
+    int hours = seconds / SECONDS_PER_HOUR;
+    if (seconds % SECONDS_PER_HOUR > 0)
+        hours++;
+    if (hours < 1)
+        hours = 1;
+    return hours;
+}
+
+// hours, disabledBay: pass by value.  totalRevenue: pass by reference.
+double calculateFare(int hours, bool disabledBay, double &totalRevenue)
+{
+    double (*calcRatePtr)(double, double);       // FUNCTION POINTER
+    double rate;
+    if (disabledBay)
+    {
+        calcRatePtr = disabledFare;
+        rate = disabledRate;
+    }
+    else
+    {
+        calcRatePtr = standardFare;
+        rate = standardRate;
+    }
+    double fare = calcRatePtr(hours, rate);      // call through the pointer
+    totalRevenue = totalRevenue + fare;          // changes the real lotRevenue
+    return fare;
+}
+// View Ticket Functions
+void drawViewScreen()
+{
+    drawTitle("View Ticket");
+    DrawText("Type your ticket number (your car number):", 100, 90, 24, BLACK);
+    readKeys(typed, 10);
+    drawTextBox(100, 130, typed);
+    if (button("Show My Ticket", 100, 200, 220))
+    {
+        int index = findCar(typed);
+        if (typed == "")
+            message = "Please type your car number first.";
+        else if (index == -1)
+            message = "No ticket found for " + typed + ".";
+        else
+            showTicket(index);                   // the same 10-second ticket (Part 2)
+    }
+    if (button("Back", 100, 270, 120))
+        currentScreen = SCREEN_MAIN;
+}
+// Driver Exit Functions
+void startExit(int index)
+{
+    leavingCar = index;
+    calcStart = time(0);
+    message = "";
+    currentScreen = SCREEN_CALC;
+}
+
+void drawExitScreen()
+{
+    drawTitle("Driver Exit - type your car number OR click your red bay");
+    readKeys(typed, 10);
+    drawTextBox(MAP_X, 85, typed);
+    if (button("Exit and Pay", MAP_X + 320, 85, 200))
+    {
+        int index = findCar(typed);
+        if (typed == "")
+            message = "Please type your car number first.";
+        else if (index == -1)
+            message = "No parked car with number " + typed + ".";
+        else
+            startExit(index);
+    }
+    int row = -1, col = -1;
+    if (drawMap(row, col))
+    {
+        int index = findCarInSlot(row * COLS + col);
+        if (index == -1)
+            message = "Please click a RED (occupied) bay.";
+        else
+            startExit(index);
+    }
+    if (button("Back", MAP_X, 500, 120))
+        currentScreen = SCREEN_MAIN;
+}
+
 int main(){
     cout << "Muhammad's file"<<endl;
     return 0;
