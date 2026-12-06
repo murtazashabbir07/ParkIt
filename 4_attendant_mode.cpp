@@ -141,6 +141,94 @@ int emptyValue(int row)
     else
         return SLOT_VACANT;
 }
+void saveData()
+{
+    ofstream file(STATE_FILE);                   // open the file for WRITING
+    if (!file)
+        return;                                  // could not open it
+    file << standardRate << " " << disabledRate << " " << lotRevenue << endl;
+    for (int r = 0; r < ROWS; r++)
+    {
+        for (int c = 0; c < COLS; c++)
+            file << parkingGrid[r][c] << " ";
+        file << endl;
+    }
+    file << carCount << endl;
+    for (int i = 0; i < carCount; i++)
+        file << ticketNumbers[i] << " " << assignedSlots[i] << " " << entryTimes[i] << " " << entryDates[i] << endl;
+    file.close();
+}
+// Reads parking_state.txt back (same order as saveData wrote it).
+// Returns false if there is no file yet (first run) -> empty car park.
+bool loadData()
+{
+    ifstream file(STATE_FILE);                   // open the file for READING
+    if (!file)
+    {
+        resetGrid(parkingGrid);
+        return false;
+    }
+    file >> standardRate >> disabledRate >> lotRevenue;
+    for (int r = 0; r < ROWS; r++)
+    {
+        for (int c = 0; c < COLS; c++)
+            file >> parkingGrid[r][c];
+    }
+    file >> carCount;
+    if (carCount < 0 || carCount > MAX_CARS)
+        carCount = 0;                            // damaged file: ignore the cars
+    for (int i = 0; i < carCount; i++)
+        file >> ticketNumbers[i] >> assignedSlots[i] >> entryTimes[i] >> entryDates[i];
+    file.close();
+    return true;
+}
+
+// Adds one line to the END of tickets_log.txt (ios::app = append)
+void addToLog(string line)
+{
+    ofstream log(LOG_FILE, ios::app);
+    log << line << endl;
+    log.close();
+}
+// ----------------------------- PIN SCREEN -----------------------------
+void drawPinScreen()
+{
+    drawTitle("Attendant Login");
+    DrawText("Type the 4-digit PIN:", 100, 90, 24, BLACK);
+    readKeys(typed, 4);
+    string stars = "";                           // show **** instead of the PIN
+    for (int i = 0; i < (int)typed.length(); i++)
+        stars = stars + "*";
+    drawTextBox(100, 130, stars);
+    if (button("Unlock", 100, 200, 140))
+    {
+        if (typed == "")
+            message = "Please type the PIN.";
+        else if (typed == PIN)
+        {
+            message = "Click a bay to block / unblock it.";
+            currentScreen = SCREEN_ATTENDANT;
+        }
+        else
+        {
+            message = "Wrong PIN!";
+            typed = "";
+        }
+    }
+    if (button("Back", 100, 270, 120))
+        currentScreen = SCREEN_MAIN;
+}
+// --------------------------- ATTENDANT SCREEN -------------------------
+// Blocks or unblocks ONE bay through a pointer to it
+void toggleBay(int *bay, int row)
+{
+    if (*bay == SLOT_OCCUPIED)
+        message = "A car is parked there - cannot block it.";
+    else if (*bay == SLOT_BLOCKED)
+        *bay = emptyValue(row);                  // unblock
+    else
+        *bay = SLOT_BLOCKED;                     // block
+}
 int main(){
     cout << "Zohair's file"<<endl;
     return 0;
