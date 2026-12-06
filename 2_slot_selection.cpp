@@ -122,6 +122,99 @@ string slotName(int slot)
     return "R" + to_string(row + 1) + "-C" + to_string(col + 1);
 }
 
+int    shownTicket = -1;             // index of the car whose ticket is shown
+time_t ticketStart = 0;              // when the ticket appeared
+
+int    shownTicket = -1;             // index of the car whose ticket is shown
+time_t ticketStart = 0;              // when the ticket appeared
+
+
+// Is this car already parked?  Uses pointer arithmetic: *(ticketPtr + i)
+bool isAlreadyParked(string car)
+{
+    string *ticketPtr = ticketNumbers;           // points to ticketNumbers[0]
+    for (int i = 0; i < carCount; i++)
+    {
+        if (*(ticketPtr + i) == car)             // same as ticketNumbers[i]
+            return true;
+    }
+    return false;
+}
+
+// Checks the typed car number. Sets a message and returns false if wrong.
+bool checkCarNumber(string car)
+{
+    if (car.length() < 3)
+    {
+        message = "Please type a car number (at least 3 characters).";
+        return false;
+    }
+    else if (isAlreadyParked(car))
+    {
+        message = "Car " + car + " is already parked here!";
+        return false;
+    }
+    else if (carCount >= MAX_CARS)
+    {
+        message = "Sorry, the car park is FULL.";
+        return false;
+    }
+    return true;
+}
+
+// Checks bay (row, col). If it is not the wanted kind, the function calls
+// itself for the next bay. The answer comes back through r and c.
+bool findNearestSlot(int grid[][COLS], int row, int col, bool isDisabled, int &r, int &c)
+{
+    if (row >= ROWS)                             // Base Case 1: past the last row
+        return false;                            //   nothing found
+
+    if (col >= COLS)                             // end of this row -> next row
+        return findNearestSlot(grid, row + 1, 0, isDisabled, r, c);
+
+    int wanted = SLOT_VACANT;
+    if (isDisabled)
+        wanted = SLOT_DISABLED;
+
+    if (grid[row][col] == wanted)                // Base Case 2: found one
+    {
+        r = row;
+        c = col;
+        return true;
+    }
+    return findNearestSlot(grid, row, col + 1, isDisabled, r, c);   // Recursive Case
+}
+
+// Booking Part
+// Shows a ticket for 10 seconds 
+void showTicket(int index) {
+    shownTicket = index;
+    ticketStart = time(0);
+    currentScreen = SCREEN_TICKET;
+}
+
+// Stores the car in the 4 parallel arrays (through pointers) and locks the bay
+void bookSlot(int row, int col) {
+    time_t now = time(0);                        // automatic time stamp
+    int index = carCount;                        // new car goes at the end
+
+    string *ticketPtr = ticketNumbers;
+    int    *slotPtr   = assignedSlots;
+    time_t *timePtr   = entryTimes;
+    string *datePtr   = entryDates;
+
+    *(ticketPtr + index) = typed;                // car number = ticket number
+    *(slotPtr + index)   = row * COLS + col;
+    *(timePtr + index)   = now;
+    *(datePtr + index)   = dateText(now);
+    carCount++;
+
+    parkingGrid[row][col] = SLOT_OCCUPIED;       // the bay turns red
+    addToLog("ENTRY | " + typed + " | " + slotName(row * COLS + col) + " | " + dateText(now) + " " + timeText(now));
+    saveData();
+    message = "";
+    showTicket(index);
+}
 
 int main(){
 
