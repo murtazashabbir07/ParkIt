@@ -221,6 +221,7 @@ double calculateFare(int hours, bool disabledBay, double &totalRevenue)
     totalRevenue = totalRevenue + fare;          // changes the real lotRevenue
     return fare;
 }
+
 // View Ticket Functions
 void drawViewScreen()
 {
