@@ -279,6 +279,59 @@ void drawExitScreen()
         currentScreen = SCREEN_MAIN;
 }
 
+// "Calculating fare" screen
+void drawCalcScreen(){
+    drawTitle("Driver Exit");
+    DrawText("Calculating fare...", 330, 250, 40, DARKBLUE);
+    if (time(0) - calcStart < CALC_SECONDS)
+        return;                                  // keep showing for 3 seconds
+    // The 3 seconds are over: make the bill
+    int i = leavingCar;
+    time_t exitTime = time(0);                   // automatic exit time
+    int row = assignedSlots[i] / COLS;
+    int col = assignedSlots[i] % COLS;
+    billCar    = ticketNumbers[i];
+    billSlot   = slotName(assignedSlots[i]);
+    billDate   = entryDates[i];
+    billBooked = timeText(entryTimes[i]);
+    billExit   = timeText(exitTime);
+    billHours  = billedHours(entryTimes[i], exitTime);
+    billFare   = calculateFare(billHours, row == 0, lotRevenue);
+    parkingGrid[row][col] = emptyValue(row);     // free the bay (green or blue again)
+    removeCar(i);
+    addToLog("EXIT  | " + billCar + " | " + billSlot + " | " + billDate + " " + billBooked + " -> " + billExit + " | " + moneyText(billFare));
+    saveData();
+    receiptStart = time(0);
+    currentScreen = SCREEN_RECEIPT;
+}
+
+// Final Receipt (10 Seconds)
+void drawReceiptScreen(){
+    int secondsLeft = SHOW_SECONDS - (int)(time(0) - receiptStart);
+    if (secondsLeft <= 0){
+        currentScreen = SCREEN_MAIN;
+        return;
+    }
+
+    drawTitle("Final Receipt");
+
+    string lines[7] = { "Ticket / Car No:  " + billCar, "Slot No:  " + billSlot,
+                        "Date:  " + billDate, "Time Booked:  " + billBooked,
+                        "Exit Time:  " + billExit, "Hours Billed:  " + to_string(billHours),
+                        "TOTAL FARE:  " + moneyText(billFare) };
+    for (int i = 0; i < 7; i++){
+        DrawText(lines[i].c_str(), 280, 90 + i * 45, 26, BLACK);
+    }
+
+    DrawText("Thank you for parking with ParkIt!", 250, 420, 30, DARKGREEN);
+
+    DrawText(("Back to the menu in " + to_string(secondsLeft) + " seconds").c_str(), 300, 470, 22, MAROON);
+
+    if (button("Done", 430, 520, 120)){
+        currentScreen = SCREEN_MAIN;
+    }
+}
+
 int main(){
     cout << "Muhammad's file"<<endl;
     return 0;
