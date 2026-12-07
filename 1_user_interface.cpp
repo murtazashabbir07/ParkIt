@@ -96,8 +96,8 @@ int emptyValue(int row)
         return SLOT_VACANT;   // any other vacant row will be green (standard parking)
 }
 
-// // just a prototype of the function made later in this file (just to prevent error)
-// void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &blocked);
+// just a prototype of the function made later in this file (just to prevent error)
+void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &blocked);
 
 // Menu handlers
 // Each one clears the old text/message and then opens a screen
@@ -140,9 +140,9 @@ void drawMainScreen() {
     DrawText(("Disabled bay (row R1):  " + moneyText(disabledRate) + " / hour").c_str(), 60, 190, 24, BLUE);
 
     // How many bays are free right now
-    // int freeStd, freeDis, taken, blocked;
-    // countSlots(parkingGrid, freeStd, freeDis, taken, blocked);
-    // DrawText(("Free bays:  " + to_string(freeStd) + " standard,  " + to_string(freeDis) + " disabled").c_str(), 60, 250, 22, BLACK);
+    int freeStd, freeDis, taken, blocked;
+    countSlots(parkingGrid, freeStd, freeDis, taken, blocked);
+    DrawText(("Free bays:  " + to_string(freeStd) + " standard,  " + to_string(freeDis) + " disabled").c_str(), 60, 250, 22, BLACK);
 
     // Live date and time
     time_t now = time(0);
