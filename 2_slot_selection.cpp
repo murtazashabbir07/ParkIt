@@ -217,8 +217,7 @@ void bookSlot(int row, int col) {
 }
 
 // Entry Screen
-void drawEntryScreen()
-{
+void drawEntryScreen(){
     drawTitle("Driver Entry");
     DrawText("Type your car number (e.g. ABC-123):", 100, 90, 24, BLACK);
     readKeys(typed, 10);
@@ -227,14 +226,17 @@ void drawEntryScreen()
     // Checkbox: "I need a disabled bay"
     DrawRectangle(100, 200, 30, 30, WHITE);
     DrawRectangleLines(100, 200, 30, 30, BLACK);
-    if (needDisabled)
-        DrawText("X", 108, 203, 26, BLUE);       // ticked
-    DrawText("I need a disabled bay (click the box)", 145, 205, 22, BLACK);
-    if (isMouseOver(100, 200, 30, 30) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
-        needDisabled = !needDisabled;            // tick / untick
+    if (needDisabled){
+        DrawText("X", 108, 203, 26, BLUE);    // ticked
+    }       
 
-    if (button("Automatic Slot Allocation", 100, 270, 330))
-    {
+    DrawText("I need a disabled bay (click the box)", 145, 205, 22, BLACK);
+
+    if (isMouseOver(100, 200, 30, 30) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+        needDisabled = !needDisabled;            // tick / untick
+    }
+    
+    if (button("Automatic Slot Allocation", 100, 270, 330)){
         if (checkCarNumber(typed))
         {
             int r = -1, c = -1;
@@ -250,8 +252,7 @@ void drawEntryScreen()
         }
     }
 
-    if (button("Manual Slot Selection", 460, 270, 300))
-    {
+    if (button("Manual Slot Selection", 460, 270, 300)){
         if (checkCarNumber(typed))
         {
             message = "";
@@ -259,8 +260,10 @@ void drawEntryScreen()
         }
     }
 
-    if (button("Back", 100, 350, 120))
+    if (button("Back", 100, 350, 120)){
         currentScreen = SCREEN_MAIN;
+    }
+        
 }
 
 int main(){
