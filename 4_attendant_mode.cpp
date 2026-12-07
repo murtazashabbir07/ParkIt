@@ -229,6 +229,58 @@ void toggleBay(int *bay, int row)
     else
         *bay = SLOT_BLOCKED;                     // block
 }
+void drawAttendantScreen()
+{
+    drawTitle("Attendant Mode");
+    // Live occupancy (4 answers come back by reference)
+    int freeStd, freeDis, taken, blocked;
+    countSlots(parkingGrid, freeStd, freeDis, taken, blocked);
+    string stats = "Free: " + to_string(freeStd) + " standard, " + to_string(freeDis) + " disabled   Occupied: "
+                 + to_string(taken) + "   Blocked: " + to_string(blocked) + "   Money: " + moneyText(lotRevenue);
+    DrawText(stats.c_str(), MAP_X, 70, 20, DARKBLUE);
+    // Rates: -10 / +10 buttons
+    DrawText(("Standard " + moneyText(standardRate)).c_str(), MAP_X, 112, 22, BLACK);
+    if (button("-10", 280, 100, 60) && standardRate > 10)
+        standardRate = standardRate - 10;
+    if (button("+10", 350, 100, 60))
+        standardRate = standardRate + 10;
+    DrawText(("Disabled " + moneyText(disabledRate)).c_str(), 480, 112, 22, BLACK);
+    if (button("-10", 680, 100, 60) && disabledRate > 10)
+        disabledRate = disabledRate - 10;
+    if (button("+10", 750, 100, 60))
+        disabledRate = disabledRate + 10;
+    // Map: click a bay to block / unblock it
+    int row = -1, col = -1;
+    if (drawMap(row, col))
+        toggleBay(&parkingGrid[row][col], row);  // send the ADDRESS of that bay
+    if (button("Save", MAP_X, 500, 110))
+    {
+        saveData();
+        message = "Saved to " + STATE_FILE;
+    }
+    if (button("Reload", 190, 500, 120))
+    {
+        loadData();
+        message = "Reloaded from " + STATE_FILE;
+    }
+    if (button("Reset Grid", 320, 500, 160))
+    {
+        resetGrid(parkingGrid);
+        addToLog("RESET | the attendant emptied the car park");
+        message = "All bays are empty now.";
+    }
+    if (button("Records", 490, 500, 130))
+    {
+        message = "";
+        currentScreen = SCREEN_RECORDS;
+    }
+    if (button("Back", 630, 500, 110))
+    {
+        saveData();                              // save rate / bay changes
+        message = "";
+        currentScreen = SCREEN_MAIN;
+    }
+}
 int main(){
     cout << "Zohair's file"<<endl;
     return 0;
