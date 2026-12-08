@@ -240,6 +240,16 @@ void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &b
     }
 }
 
+// Empties the whole car park (function that receives an array)
+void resetGrid(int grid[][COLS]){
+    for (int r = 0; r < ROWS; r++){
+        for (int c = 0; c < COLS; c++)
+            grid[r][c] = emptyValue(r);
+    }
+    carCount = 0;                                // no cars parked anymore
+}
+
+
 
 int main(){
 
