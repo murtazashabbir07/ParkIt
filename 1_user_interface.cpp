@@ -217,6 +217,29 @@ bool drawMap(int &row, int &col) {
     return clicked;
 }
 
+// Counts each kind of bay. One pointer walks over all 50 bays, because a
+// 2D array is stored in memory as one long line. Results: by reference.
+void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &blocked){ // This Function is to display availability of slots on screen
+    freeStd = 0;
+    freeDis = 0;
+    taken = 0;
+    blocked = 0;
+
+    int *ptr = &grid[0][0];                      // address of the first bay
+    for (int i = 0; i < ROWS * COLS; i++) {
+        // Check for the availability of each bay using it's color code (0,1,2)
+        if (*ptr == SLOT_VACANT){               
+            freeStd++;
+        } else if (*ptr == SLOT_DISABLED){
+            freeDis++;
+        } else if (*ptr == SLOT_OCCUPIED){
+            taken++;
+        } else
+            blocked++;
+        ptr++;                                   // next bay
+    }
+}
+
 
 int main(){
 
