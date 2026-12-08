@@ -241,12 +241,14 @@ void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &b
 }
 
 // Empties the whole car park (function that receives an array)
-void resetGrid(int grid[][COLS]){
-    for (int r = 0; r < ROWS; r++){
-        for (int c = 0; c < COLS; c++)
+void resetGrid(int grid[][COLS]){    // This function is used by the attendant to reset the whole parking lor
+    for (int r = 0; r < ROWS; r++){  
+        for (int c = 0; c < COLS; c++)  // Row 1 becomes blue (disabled parking) and all other rows become green (standard parking)
             grid[r][c] = emptyValue(r);
     }
-    carCount = 0;                                // no cars parked anymore
+    // no cars parked anymore
+    carCount = 0;            // Old values left in 4 arrays no longer count                    
+
 }
 
 
