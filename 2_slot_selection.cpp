@@ -34,7 +34,7 @@ string typed         = "";           // text typed in the current text box
 bool   needDisabled  = false;        // driver ticked "I need a disabled bay"
 string message       = "";           // message shown at the bottom
 
-// ----- Helper functions -----
+// Helper functions 
 // true if the mouse is inside the rectangle (x, y, w, h)
 bool isMouseOver(int x, int y, int w, int h)
 {
@@ -237,8 +237,7 @@ void drawEntryScreen(){
     }
     
     if (button("Automatic Slot Allocation", 100, 270, 330)){
-        if (checkCarNumber(typed))
-        {
+        if (checkCarNumber(typed)){
             int r = -1, c = -1;
             bool found = false;
             if (needDisabled)
@@ -253,8 +252,7 @@ void drawEntryScreen(){
     }
 
     if (button("Manual Slot Selection", 460, 270, 300)){
-        if (checkCarNumber(typed))
-        {
+        if (checkCarNumber(typed)){
             message = "";
             currentScreen = SCREEN_MANUAL;
         }
@@ -262,8 +260,53 @@ void drawEntryScreen(){
 
     if (button("Back", 100, 350, 120)){
         currentScreen = SCREEN_MAIN;
+    }  
+}
+
+// Manual slot slection
+void drawManualScreen(){
+    drawTitle("Manual Slot Selection - car " + typed);
+    DrawText("Click a GREEN bay (or a BLUE bay if you need a disabled bay).", MAP_X, 100, 22, BLACK);
+
+    int row = -1, col = -1;
+    if (drawMap(row, col)){
+        int value = parkingGrid[row][col];
+        if (value == SLOT_VACANT)
+            bookSlot(row, col);
+        else if (value == SLOT_DISABLED && needDisabled)
+            bookSlot(row, col);
+        else if (value == SLOT_DISABLED)
+            message = "Blue bays are for disabled drivers only.";
+        else if (value == SLOT_OCCUPIED)
+            message = "That bay is already taken.";
+        else
+            message = "That bay is blocked for maintenance.";
     }
-        
+
+    if (button("Back", MAP_X, 500, 120)){
+        currentScreen = SCREEN_ENTRY;
+    }
+}
+
+// 10 second ticket display
+void drawTicketScreen(){
+    int secondsLeft = SHOW_SECONDS - (int)(time(0) - ticketStart);
+    if (secondsLeft <= 0 || shownTicket < 0 || shownTicket >= carCount){
+        currentScreen = SCREEN_MAIN;             // time is up (or no ticket)
+        return;
+    }
+
+    drawTitle("Your Parking Ticket - please take a photo!");
+    int i = shownTicket;
+    DrawRectangle(250, 100, 500, 280, RAYWHITE);
+    DrawRectangleLines(250, 100, 500, 280, BLACK);
+    DrawText("PARKIT PARKING TICKET", 330, 120, 28, DARKBLUE);
+    DrawText(("Ticket / Car No:  " + ticketNumbers[i]).c_str(), 280, 180, 24, BLACK);
+    DrawText(("Slot Number:  " + slotName(assignedSlots[i])).c_str(), 280, 225, 24, BLACK);
+    DrawText(("Time Booked:  " + timeText(entryTimes[i])).c_str(), 280, 270, 24, BLACK);
+    DrawText(("Date:  " + entryDates[i]).c_str(), 280, 315, 24, BLACK);
+
+    DrawText(("Back to the menu in " + to_string(secondsLeft) + " seconds").c_str(), 300, 410, 24, MAROON);
 }
 
 int main(){
