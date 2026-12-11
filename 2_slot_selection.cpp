@@ -36,19 +36,18 @@ string message       = "";           // message shown at the bottom
 
 // Helper functions 
 // true if the mouse is inside the rectangle (x, y, w, h)
-bool isMouseOver(int x, int y, int w, int h)
-{
+bool isMouseOver(int x, int y, int w, int h){
     int mx = GetMouseX();
     int my = GetMouseY();
-    if (mx >= x && mx <= x + w && my >= y && my <= y + h)
+    if (mx >= x && mx <= x + w && my >= y && my <= y + h){
         return true;
-    else
+    } else{
         return false;
+    }
 }
 
 // Draws a button (w pixels wide). Returns true when it is clicked.
-bool button(string text, int x, int y, int w)
-{
+bool button(string text, int x, int y, int w) {
     DrawRectangle(x, y, w, 45, DARKBLUE);
     DrawText(text.c_str(), x + 12, y + 12, 22, WHITE);
     if (isMouseOver(x, y, w, 45) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -58,15 +57,13 @@ bool button(string text, int x, int y, int w)
 }
 
 // Dark blue title bar at the top of a screen
-void drawTitle(string title)
-{
+void drawTitle(string title){
     DrawRectangle(0, 0, SCREEN_W, 60, DARKBLUE);
     DrawText(title.c_str(), 20, 15, 30, WHITE);
 }
 
 // White text box showing 'text' with a cursor "_"
-void drawTextBox(int x, int y, string text)
-{
+void drawTextBox(int x, int y, string text){
     DrawRectangle(x, y, 300, 45, WHITE);
     DrawRectangleLines(x, y, 300, 45, BLACK);
     DrawText((text + "_").c_str(), x + 10, y + 10, 26, BLACK);
@@ -74,11 +71,9 @@ void drawTextBox(int x, int y, string text)
 
 // Adds typed keys to 'text' (pass by reference). Letters become capitals.
 // Only letters, digits and '-' are allowed. Backspace deletes.
-void readKeys(string &text, int maxLength)
-{
+void readKeys(string &text, int maxLength){
     int key = GetCharPressed();              // 0 = no key typed
-    while (key > 0)
-    {
+    while (key > 0){
         if (key >= 'a' && key <= 'z')
             key = key - 32;                  // small letter -> capital letter
         bool allowed = (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == '-';
@@ -92,8 +87,7 @@ void readKeys(string &text, int maxLength)
 }
 
 // 7 -> "07"
-string twoDigits(int number)
-{
+string twoDigits(int number) {
     if (number < 10)
         return "0" + to_string(number);
     else
@@ -101,22 +95,19 @@ string twoDigits(int number)
 }
 
 // time -> "03/12/2026"
-string dateText(time_t value)
-{
+string dateText(time_t value) {
     tm *t = localtime(&value);               // pointer to day, month, year ...
     return twoDigits(t->tm_mday) + "/" + twoDigits(t->tm_mon + 1) + "/" + to_string(t->tm_year + 1900);
 }
 
 // time -> "14:05:09"
-string timeText(time_t value)
-{
+string timeText(time_t value) {
     tm *t = localtime(&value);
     return twoDigits(t->tm_hour) + ":" + twoDigits(t->tm_min) + ":" + twoDigits(t->tm_sec);
 }
 
 // slot number (0 .. 49) -> "R1-C1" .. "R5-C10"
-string slotName(int slot)
-{
+string slotName(int slot){
     int row = slot / COLS;
     int col = slot % COLS;
     return "R" + to_string(row + 1) + "-C" + to_string(col + 1);
@@ -130,8 +121,7 @@ time_t ticketStart = 0;              // when the ticket appeared
 
 
 // Is this car already parked?  Uses pointer arithmetic: *(ticketPtr + i)
-bool isAlreadyParked(string car)
-{
+bool isAlreadyParked(string car) {
     string *ticketPtr = ticketNumbers;           // points to ticketNumbers[0]
     for (int i = 0; i < carCount; i++)
     {
@@ -142,20 +132,16 @@ bool isAlreadyParked(string car)
 }
 
 // Checks the typed car number. Sets a message and returns false if wrong.
-bool checkCarNumber(string car)
-{
-    if (car.length() < 3)
-    {
+bool checkCarNumber(string car) {
+    if (car.length() < 3){
         message = "Please type a car number (at least 3 characters).";
         return false;
     }
-    else if (isAlreadyParked(car))
-    {
+    else if (isAlreadyParked(car)){
         message = "Car " + car + " is already parked here!";
         return false;
     }
-    else if (carCount >= MAX_CARS)
-    {
+    else if (carCount >= MAX_CARS){
         message = "Sorry, the car park is FULL.";
         return false;
     }
@@ -164,8 +150,7 @@ bool checkCarNumber(string car)
 
 // Checks bay (row, col). If it is not the wanted kind, the function calls
 // itself for the next bay. The answer comes back through r and c.
-bool findNearestSlot(int grid[][COLS], int row, int col, bool isDisabled, int &r, int &c)
-{
+bool findNearestSlot(int grid[][COLS], int row, int col, bool isDisabled, int &r, int &c){
     if (row >= ROWS)                             // Base Case 1: past the last row
         return false;                            //   nothing found
 
@@ -176,8 +161,7 @@ bool findNearestSlot(int grid[][COLS], int row, int col, bool isDisabled, int &r
     if (isDisabled)
         wanted = SLOT_DISABLED;
 
-    if (grid[row][col] == wanted)                // Base Case 2: found one
-    {
+    if (grid[row][col] == wanted){               // Base Case 2: found one
         r = row;
         c = col;
         return true;
