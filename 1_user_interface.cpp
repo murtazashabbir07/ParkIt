@@ -158,7 +158,6 @@ void drawMainScreen() {
             clicked = i;       // a variable to store the index of the button clicked
     }
 
-    
     switch (clicked) {
         case 0:                                 // all modes from 0 to 3 follows the same statement, so I just write it once
         case 1:
@@ -187,29 +186,29 @@ Color bayColor(int value) {
 
 // Draws all 50 bays. If a bay is clicked, its row and column are sent
 // back through row and col (pass by reference) and true is returned.
-bool drawMap(int &row, int &col) {
+bool drawMap(int &row, int &col){
     bool clicked = false;
-    int (*rowPtr)[COLS] = parkingGrid;           // Array Pointer: points to a whole row
+    int *ptr = &parkingGrid[0][0];               // address of the first bay
 
-    for (int r = 0; r < ROWS; r++) {
-        int *ptr = *rowPtr;                      // ptr points to the first bay of this row
-        for (int c = 0; c < COLS; c++) {
-            int value = *ptr;                    // read the bay through the pointer
-            ptr++;                               // move to the next bay
+    for (int i = 0; i < ROWS * COLS; i++){        // one loop over all 50 bays
+        int value = *ptr;                        // read the bay through the pointer
+        ptr++;                                   // move to the next bay
 
-            int x = MAP_X + c * (BAY_W + GAP);    // defines the x position from the bay will be drawn from the left
-            int y = MAP_Y + r * (BAY_H + GAP);    // defines the y position from the bay will be drawn from the top
-            DrawRectangle(x, y, BAY_W, BAY_H, bayColor(value));   // Drawing bay (rectangle with parameters passed as bays position)
-            string name = "R" + to_string(r + 1) + "-C" + to_string(c + 1);   // Builds text such as "R2-C3" (name of each bay)
-            DrawText(name.c_str(), x + 8, y + 15, 18, WHITE);       // puts the same "name" into its desired position
+        // For naming convention
+        int r = i / COLS;                        // which row this bay is in
+        int c = i % COLS;                        // which column this bay is in
 
-            if (isMouseOver(x, y, BAY_W, BAY_H) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                row = r;    // writes the row into the caller's variable (by ref)
-                col = c;
-                clicked = true;  // remembers that clicked happened
-            }
+        int x = MAP_X + c * (BAY_W + GAP);
+        int y = MAP_Y + r * (BAY_H + GAP);
+        DrawRectangle(x, y, BAY_W, BAY_H, bayColor(value));
+        string name = "R" + to_string(r + 1) + "-C" + to_string(c + 1);
+        DrawText(name.c_str(), x + 8, y + 15, 18, WHITE);
+
+        if (isMouseOver(x, y, BAY_W, BAY_H) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+            row = r;
+            col = c;
+            clicked = true;
         }
-        rowPtr++;                                // move to the next row
     }
 
     // Colour key under the map
@@ -247,7 +246,7 @@ void resetGrid(int grid[][COLS]){    // This function is used by the attendant t
             grid[r][c] = emptyValue(r);
     }
     // no cars parked anymore
-    carCount = 0;            // Old values left in 4 arrays no longer count                    
+    carCount = 0;            // Old values left in 4 arrays remain there but they no longer count, and for new car from now onwards car details are overwritten                
 
 }
 
