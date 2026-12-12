@@ -281,7 +281,48 @@ void drawAttendantScreen()
         currentScreen = SCREEN_MAIN;
     }
 }
+// ------------------------ RECORDS (parked cars) -----------------------
+void drawRecordsScreen()
+{
+    drawTitle("Ticket Records - cars parked now: " + to_string(carCount));
+    DrawText("Car No          Slot          Date               Time Booked", 80, 80, 22, DARKBLUE);
+    for (int i = 0; i < carCount && i < 14; i++)  // at most 14 lines fit
+    {
+        DrawText(ticketNumbers[i].c_str(), 80, 115 + i * 30, 20, BLACK);
+        DrawText(slotName(assignedSlots[i]).c_str(), 270, 115 + i * 30, 20, BLACK);
+        DrawText(entryDates[i].c_str(), 430, 115 + i * 30, 20, BLACK);
+        DrawText(timeText(entryTimes[i]).c_str(), 640, 115 + i * 30, 20, BLACK);
+    }
+    if (button("Back", 80, 560, 120))
+        currentScreen = SCREEN_ATTENDANT;
+}
 int main(){
-    cout << "Zohair's file"<<endl;
+    InitWindow(SCREEN_W, SCREEN_H, "ParkIt - Car Parking Management System");
+    SetTargetFPS(60);                            // the loop runs 60 times a second
+    loadData();                                  // load last session's records
+    while (running && !WindowShouldClose())      // the EVENT LOOP
+    {
+        BeginDrawing();
+        ClearBackground(RAYWHITE);
+        switch (currentScreen)                   // draw the active screen
+        {
+            case SCREEN_MAIN:      drawMainScreen();      break;   // Part 1
+            case SCREEN_ENTRY:     drawEntryScreen();     break;   // Part 2
+            case SCREEN_MANUAL:    drawManualScreen();    break;   // Part 2
+            case SCREEN_TICKET:    drawTicketScreen();    break;   // Part 2
+            case SCREEN_VIEW:      drawViewScreen();      break;   // Part 3
+            case SCREEN_EXIT:      drawExitScreen();      break;   // Part 3
+            case SCREEN_CALC:      drawCalcScreen();      break;   // Part 3
+            case SCREEN_RECEIPT:   drawReceiptScreen();   break;   // Part 3
+            case SCREEN_PIN:       drawPinScreen();       break;   // Part 4
+            case SCREEN_ATTENDANT: drawAttendantScreen(); break;   // Part 4
+            case SCREEN_RECORDS:   drawRecordsScreen();   break;   // Part 4
+        }
+        if (message != "" && currentScreen != SCREEN_MAIN)
+            DrawText(message.c_str(), 20, 610, 22, MAROON);   // message line
+        EndDrawing();
+    }
+    saveData();                                  // save before closing
+    CloseWindow();
     return 0;
 }
