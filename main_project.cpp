@@ -1,0 +1,509 @@
+#include "raylib.h"     // graphics library: window, shapes, text, mouse, keys
+#include <fstream>      // ifstream / ofstream (file handling)
+#include <string>       // string (text)
+#include <ctime>        // time(), localtime()  (date and time)
+using namespace std;
+
+// CONSTANTS
+const int SCREEN_W = 1000;           // window width  (pixels)
+const int SCREEN_H = 650;            // window height (pixels)
+
+const int ROWS = 5;                  // parking rows    R1 .. R5
+const int COLS = 10;                 // parking columns C1 .. C10
+const int MAX_CARS = 50;             // 5 x 10 bays = at most 50 cars
+
+// Codes stored inside parkingGrid[][]
+const int SLOT_BLOCKED  = -1;        // maintenance        (gray)
+const int SLOT_VACANT   = 0;         // free standard bay  (green)
+const int SLOT_OCCUPIED = 1;         // a car is parked    (red)
+const int SLOT_DISABLED = 2;         // free disabled bay  (blue) - row R1 only
+
+// Where the parking map is drawn (the same place on every screen)
+const int MAP_X = 70;                // left edge of the map
+const int MAP_Y = 170;               // top edge of the map
+const int BAY_W = 80;                // width of one bay
+const int BAY_H = 50;                // height of one bay
+const int GAP   = 6;                 // space between two bays
+
+// Screen numbers: currentScreen holds one of these
+const int SCREEN_MAIN      = 0;      // welcome screen
+const int SCREEN_ENTRY     = 1;      // type car number, choose auto / manual
+const int SCREEN_MANUAL    = 2;      // click a bay on the map
+const int SCREEN_TICKET    = 3;      // 10-second ticket
+const int SCREEN_VIEW      = 4;      // "View Ticket" search
+const int SCREEN_EXIT      = 5;      // driver exit
+const int SCREEN_CALC      = 6;      // "Calculating fare..."
+const int SCREEN_RECEIPT   = 7;      // final bill (10 seconds)
+const int SCREEN_PIN       = 8;      // attendant PIN
+const int SCREEN_ATTENDANT = 9;      // attendant controls
+const int SCREEN_RECORDS   = 10;     // list of parked cars
+
+const int SHOW_SECONDS = 10;         // ticket and receipt stay 10 seconds
+const int CALC_SECONDS = 3;          // "Calculating fare..." stays 3 seconds
+const int SECONDS_PER_HOUR = 3600;   // set to 60 while testing (1 min = 1 hour)
+const string PIN = "1234";           // attendant password
+const string STATE_FILE = "parking_state.txt";
+const string LOG_FILE   = "tickets_log.txt";
+
+// GLOBAL VARIABLES
+int parkingGrid[ROWS][COLS];         // 2D array: the whole car park
+
+// Parallel 1D arrays: index i in all four arrays = the SAME car
+string ticketNumbers[MAX_CARS];      // car number = ticket number, e.g. ABC-123
+int    assignedSlots[MAX_CARS];      // slot number = row * COLS + col
+time_t entryTimes[MAX_CARS];         // time the car parked (seconds)
+string entryDates[MAX_CARS];         // date the car parked, e.g. 03/12/2026
+int    carCount = 0;                 // how many cars are parked now
+
+double standardRate = 100;           // Rs per hour, standard bay
+double disabledRate = 50;            // Rs per hour, disabled bay
+double lotRevenue   = 0;             // all money collected so far
+
+int    currentScreen = SCREEN_MAIN;  // which screen is showing
+bool   running       = true;         // false = the program stops
+string typed         = "";           // text typed in the current text box
+bool   needDisabled  = false;        // driver ticked "I need a disabled bay"
+string message       = "";           // message shown at the bottom
+
+
+
+// true if the mouse is inside the rectangle (x, y, w, h)
+bool isMouseOver(int x, int y, int w, int h){
+    int mx = GetMouseX();
+    int my = GetMouseY();
+    if (mx >= x && mx <= x + w && my >= y && my <= y + h)  // checking if the coordinates lies inside the defined boundries
+        return true;             
+    else
+        return false;
+}
+
+// Draws a button (w pixels wide). Returns true when it is clicked.
+bool button(string text, int x, int y, int w){  // x and y are position of the width
+    DrawRectangle(x, y, w, 45, DARKBLUE);       // Draws the button which is a dark blue rectangle w pixel wide and 45 pixels tall
+    DrawText(text.c_str(), x + 12, y + 12, 22, WHITE);  // turns string text from c++ into plain text form raylib needs
+    if (isMouseOver(x, y, w, 45) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) // checks if mouse is hovering and was pressed on this frame
+        return true;
+    else
+        return false;
+}
+
+// Dark blue title bar at the top of a screen
+void drawTitle(string title){   // takes the title text
+    DrawRectangle(0, 0, SCREEN_W, 60, DARKBLUE);  // draws a rectangle starting from the top (0,0) 
+    DrawText(title.c_str(), 20, 15, 30, WHITE);   // writes the title in white in size 30
+}
+
+// White text box showing 'text' with a cursor "_"
+void drawTextBox(int x, int y, string text){
+    DrawRectangle(x, y, 300, 45, WHITE);
+    DrawRectangleLines(x, y, 300, 45, BLACK);
+    DrawText((text + "_").c_str(), x + 10, y + 10, 26, BLACK);
+}
+
+// Adds typed keys to 'text' (pass by reference). Letters become capitals.
+// Only letters, digits and '-' are allowed. Backspace deletes.
+void readKeys(string &text, int maxLength){
+    int key = GetCharPressed();              // 0 = no key typed
+    while (key > 0){
+        if (key >= 'a' && key <= 'z')
+            key = key - 32;                  // small letter -> capital letter
+        bool allowed = (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == '-';
+        int length = text.length();
+        if (allowed && length < maxLength)
+            text = text + (char)key;
+        key = GetCharPressed();              // next key (if any)
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && text.length() > 0){
+        text.erase(text.length() - 1);       // delete the last character
+    }
+}
+
+// 7 -> "07"
+string twoDigits(int number){
+    if (number < 10)   // if the number is below 10, then just put a 0 infront of it after turning it into string
+        return "0" + to_string(number);
+    else
+        return to_string(number);
+}
+
+// time -> "03/12/2026"
+string dateText(time_t value){
+    tm *t = localtime(&value);               // pointer to day, month, year ...
+    return twoDigits(t->tm_mday) + "/" + twoDigits(t->tm_mon + 1) + "/" + to_string(t->tm_year + 1900);
+}
+
+// time -> "14:05:09"
+string timeText(time_t value){
+    tm *t = localtime(&value);
+    return twoDigits(t->tm_hour) + ":" + twoDigits(t->tm_min) + ":" + twoDigits(t->tm_sec);
+}
+
+// slot number (0 .. 49) -> "R1-C1" .. "R5-C10"
+string slotName(int slot){
+    int row = slot / COLS;
+    int col = slot % COLS;
+    return "R" + to_string(row + 1) + "-C" + to_string(col + 1);
+}
+
+// 150 -> "Rs. 150"
+string moneyText(double amount){
+    return "Rs. " + to_string((int)amount); // "int" drops the decimals and to_string turns it into text
+}
+
+// What an EMPTY bay looks like: row 0 (R1) = disabled, other rows = standard
+int emptyValue(int row){
+    if (row == 0)
+        return SLOT_DISABLED;  // an empty bay in row 0 should be blue (disabled parking)
+    else
+        return SLOT_VACANT;   // any other vacant row will be green (standard parking)
+}
+
+// PROTOTYPES (so any part can call a function written in a later part) 
+
+void drawMainScreen();
+bool drawMap(int &row, int &col);
+void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &blocked);
+void resetGrid(int grid[][COLS]);
+
+void drawEntryScreen();
+void drawManualScreen();
+void drawTicketScreen();
+void showTicket(int index);
+
+void drawViewScreen();
+void drawExitScreen();
+void drawCalcScreen();
+void drawReceiptScreen();
+
+void saveData();
+bool loadData();
+void addToLog(string line);
+void drawPinScreen();
+void drawAttendantScreen();
+void drawRecordsScreen();
+
+// Menu handlers
+// Each one clears the old text/message and then opens a screen
+
+void openEntry() {
+    typed = "";
+    message = "";
+    needDisabled = false;
+    currentScreen = SCREEN_ENTRY;
+}
+
+void openExit() {
+    typed = "";
+    message = "";
+    currentScreen = SCREEN_EXIT;
+}
+
+void openView() {
+    typed = "";
+    message = "";
+    currentScreen = SCREEN_VIEW;
+}
+
+void openAttendant() {
+    typed = "";
+    message = "";
+    currentScreen = SCREEN_PIN;
+}
+
+// Array of Function Pointers: menuHandlers[0]() runs openEntry(), and so on
+void (*menuHandlers[4])() = {openEntry,openExit,openView,openAttendant};
+
+// Drawing Welcome Screen
+void drawMainScreen() {
+    drawTitle("Welcome to ParkIt - Car Parking System");
+
+    // Live hourly rates
+    DrawText("HOURLY PARKING RATES", 60, 100, 26, DARKBLUE);
+    DrawText(("Standard bay:  " + moneyText(standardRate) + " / hour").c_str(), 60, 150, 24, DARKGREEN);
+    DrawText(("Disabled bay (row R1):  " + moneyText(disabledRate) + " / hour").c_str(), 60, 190, 24, BLUE);
+
+    // How many bays are free right now
+    int freeStd, freeDis, taken, blocked;
+    countSlots(parkingGrid, freeStd, freeDis, taken, blocked);
+    DrawText(("Free bays:  " + to_string(freeStd) + " standard,  " + to_string(freeDis) + " disabled").c_str(), 60, 250, 22, BLACK);
+
+    // Live date and time
+    time_t now = time(0);
+    DrawText((dateText(now) + "   " + timeText(now)).c_str(), 60, 300, 22, GRAY);
+
+    // The 5 menu buttons
+    string labels[5] = {"Driver Entry","Driver Exit","View Ticket","Attendant Mode","Quit"};
+    int clicked = -1;                            // -1 = nothing clicked
+
+    // Loops runs for each button (0 to 4 for each label)
+    for (int i = 0; i < 5; i++) {
+        if (button(labels[i], 620, 100 + i * 70, 300))
+            clicked = i;       // a variable to store the index of the button clicked
+    }
+
+    switch (clicked) {
+        case 0:                                 // all modes from 0 to 3 follows the same statement, so I just write it once
+        case 1:
+        case 2:
+        case 3:
+            menuHandlers[clicked]();             // call through the function pointer
+            break;
+        case 4:
+            running = false;                     // Quit: main() stops the loop
+            break;
+        default:
+            break;                               // no button clicked
+    }
+}
+
+// The Parking Map
+// Colour of a bay, chosen from its code
+Color bayColor(int value) {
+    switch (value) {
+        case SLOT_VACANT:   return DARKGREEN;
+        case SLOT_OCCUPIED: return RED;
+        case SLOT_DISABLED: return BLUE;
+        default:            return GRAY;         // SLOT_BLOCKED
+    }
+}
+
+// Draws all 50 bays. If a bay is clicked, its row and column are sent
+// back through row and col (pass by reference) and true is returned.
+bool drawMap(int &row, int &col){
+    bool clicked = false;
+    int *ptr = &parkingGrid[0][0];               // address of the first bay
+
+    for (int i = 0; i < ROWS * COLS; i++){        // one loop over all 50 bays
+        int value = *ptr;                        // read the bay through the pointer
+        ptr++;                                   // move to the next bay
+
+        // For naming convention
+        int r = i / COLS;                        // which row this bay is in
+        int c = i % COLS;                        // which column this bay is in
+
+        int x = MAP_X + c * (BAY_W + GAP);
+        int y = MAP_Y + r * (BAY_H + GAP);
+        DrawRectangle(x, y, BAY_W, BAY_H, bayColor(value));
+        string name = "R" + to_string(r + 1) + "-C" + to_string(c + 1);
+        DrawText(name.c_str(), x + 8, y + 15, 18, WHITE);
+
+        if (isMouseOver(x, y, BAY_W, BAY_H) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+            row = r;
+            col = c;
+            clicked = true;
+        }
+    }
+
+    // Colour key under the map
+    DrawText("Green = Open    Blue = Disabled    Red = Occupied    Gray = Blocked", MAP_X, 455, 20, BLACK);
+    return clicked;
+}
+
+// Counts each kind of bay. One pointer walks over all 50 bays, because a
+// 2D array is stored in memory as one long line. Results: by reference.
+void countSlots(int grid[][COLS], int &freeStd, int &freeDis, int &taken, int &blocked){ // This Function is to display availability of slots on screen
+    freeStd = 0;
+    freeDis = 0;
+    taken = 0;
+    blocked = 0;
+
+    int *ptr = &grid[0][0];                      // address of the first bay
+    for (int i = 0; i < ROWS * COLS; i++) {
+        // Check for the availability of each bay using it's color code (0,1,2)
+        if (*ptr == SLOT_VACANT){               
+            freeStd++;
+        } else if (*ptr == SLOT_DISABLED){
+            freeDis++;
+        } else if (*ptr == SLOT_OCCUPIED){
+            taken++;
+        } else
+            blocked++;
+        ptr++;                                   // next bay
+    }
+}
+
+// Empties the whole car park (function that receives an array)
+void resetGrid(int grid[][COLS]){    // This function is used by the attendant to reset the whole parking lor
+    for (int r = 0; r < ROWS; r++){  
+        for (int c = 0; c < COLS; c++)  // Row 1 becomes blue (disabled parking) and all other rows become green (standard parking)
+            grid[r][c] = emptyValue(r);
+    }
+    // no cars parked anymore
+    carCount = 0;            // Old values left in 4 arrays remain there but they no longer count, and for new car from now onwards car details are overwritten                
+
+}
+
+int    shownTicket = -1;             // index of the car whose ticket is shown
+time_t ticketStart = 0;              // when the ticket appeared
+
+// Is this car already parked?  Uses pointer arithmetic: *(ticketPtr + i)
+bool isAlreadyParked(string car) {
+    string *ticketPtr = ticketNumbers;           // points to ticketNumbers[0]
+    for (int i = 0; i < carCount; i++) {
+        if (*(ticketPtr + i) == car)             // same as ticketNumbers[i]
+            return true;
+    }
+    return false;
+}
+
+// Checks the typed car number. Sets a message and returns false if wrong.
+bool checkCarNumber(string car) {
+    if (car.length() < 3) {
+        message = "Please type a car number (at least 3 characters).";
+        return false;
+    }
+    else if (isAlreadyParked(car)) {
+        message = "Car " + car + " is already parked here!";
+        return false;
+    }
+    else if (carCount >= MAX_CARS) {
+        message = "Sorry, the car park is FULL.";
+        return false;
+    }
+    return true;
+}
+
+// Checks bay (row, col). If it is not the wanted kind, the function calls
+// ITSELF for the next bay. The answer comes back through r and c.
+bool findNearestSlot(int grid[][COLS], int row, int col, bool isDisabled, int &r, int &c) {
+    if (row >= ROWS) {                            // BASE CASE 1: past the last row
+        return false;                            // nothing found
+    }
+    if (col >= COLS) {                            // end of this row now next row
+        return findNearestSlot(grid, row + 1, 0, isDisabled, r, c);
+    }
+    int wanted = SLOT_VACANT;                    // a Green Bay
+    if (isDisabled) {                              // Checks for disabled parking
+        wanted = SLOT_DISABLED;                  // Otherwise turns it disabled (Blue Bay)
+    }
+    if (grid[row][col] == wanted){                // BASE CASE 2: found one
+        r = row;                                 // Now pass it to the by ref value
+        c = col;
+        return true;
+    }
+    return findNearestSlot(grid, row, col + 1, isDisabled, r, c);   // RECURSIVE CASE
+}
+
+// Shows a ticket for 10 seconds (Part 3 also uses this for "View Ticket")
+void showTicket(int index){
+    shownTicket = index;       // remember whose ticket to show
+    ticketStart = time(0);     // Fetches the current computer time
+    currentScreen = SCREEN_TICKET;
+}
+
+// Stores the car in the 4 parallel arrays (through pointers) and locks the bay
+void bookSlot(int row, int col){
+    time_t now = time(0);                        // automatic time stamp
+    int index = carCount;                        // new car goes at the end
+
+    string *ticketPtr = ticketNumbers;
+    int    *slotPtr   = assignedSlots;
+    time_t *timePtr   = entryTimes;
+    string *datePtr   = entryDates;
+
+    *(ticketPtr + index) = typed;                // holds car number = ticket number (global variable)
+    *(slotPtr + index)   = row * COLS + col;     // Slot number goes form 0-49 (if row 3 (index = 2), col 2 (index = 1) then bay num: 2*10 + 1 = 21)
+    *(timePtr + index)   = now;
+    *(datePtr + index)   = dateText(now);
+    carCount++;
+
+    parkingGrid[row][col] = SLOT_OCCUPIED;       // the bay turns red
+    addToLog("ENTRY | " + typed + " | " + slotName(row * COLS + col) + " | " + dateText(now) + " " + timeText(now));
+    saveData();
+    message = "";
+    showTicket(index);
+}
+
+void drawEntryScreen(){
+    drawTitle("Driver Entry");
+    DrawText("Type your car number (e.g. ABC-123):", 100, 90, 24, BLACK);
+    readKeys(typed, 10);
+    drawTextBox(100, 130, typed);
+
+    // Checkbox: "I need a disabled bay"
+    DrawRectangle(100, 200, 30, 30, WHITE);
+    DrawRectangleLines(100, 200, 30, 30, BLACK);
+    if (needDisabled){
+        DrawText("X", 108, 203, 26, BLUE);       // ticked
+    }
+    DrawText("I need a disabled bay (click the box)", 145, 205, 22, BLACK);
+    if (isMouseOver(100, 200, 30, 30) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+        needDisabled = !needDisabled;            // tick / untick
+    }
+
+    if (button("Automatic Slot Allocation", 100, 270, 330)){
+        if (checkCarNumber(typed)){
+            int r = -1, c = -1;
+            bool found = false;
+            if (needDisabled){
+                found = findNearestSlot(parkingGrid, 0, 0, true, r, c);   // disabled first
+            }
+            if (!found){
+                found = findNearestSlot(parkingGrid, 0, 0, false, r, c);  // then standard
+            }
+            if (found){
+                bookSlot(r, c);
+            } else {
+                message = "Sorry, no free bay right now.";
+            }
+        }
+    }
+
+    if (button("Manual Slot Selection", 460, 270, 300)){
+        if (checkCarNumber(typed)){
+            message = "";
+            currentScreen = SCREEN_MANUAL;
+        }
+    }
+
+    if (button("Back", 100, 350, 120)){
+        currentScreen = SCREEN_MAIN;
+    }
+}
+
+void drawManualScreen(){
+    drawTitle("Manual Slot Selection - car " + typed);
+    DrawText("Click a GREEN bay (or a BLUE bay if you need a disabled bay).", MAP_X, 100, 22, BLACK);
+
+    int row = -1, col = -1;
+    if (drawMap(row, col)){
+        int value = parkingGrid[row][col];    // "value" stores what was clicked by the user
+        // it now checks that "value" against whether it is occupied or not and then book's slot or shows error message accordingly
+        if (value == SLOT_VACANT)             
+            bookSlot(row, col);
+        else if (value == SLOT_DISABLED && needDisabled)
+            bookSlot(row, col);
+        else if (value == SLOT_DISABLED)
+            message = "Blue bays are for disabled drivers only.";
+        else if (value == SLOT_OCCUPIED)
+            message = "That bay is already taken.";
+        else
+            message = "That bay is blocked for maintenance.";
+    }
+
+    if (button("Back", MAP_X, 500, 120)){
+        currentScreen = SCREEN_ENTRY;
+    }
+}
+
+
+void drawTicketScreen(){
+    // "SHOW_SECONDS global constant set to 10"
+    int secondsLeft = SHOW_SECONDS - (int)(time(0) - ticketStart);  // "ticketStart" is saved by showTicket()    
+    if (secondsLeft <= 0 || shownTicket < 0 || shownTicket >= carCount){
+        currentScreen = SCREEN_MAIN;             // time is up (or no ticket)
+        return;
+    }
+
+    drawTitle("Your Parking Ticket - please take a photo!");
+    int i = shownTicket;
+    DrawRectangle(250, 100, 500, 280, RAYWHITE);
+    DrawRectangleLines(250, 100, 500, 280, BLACK);
+    DrawText("PARKIT PARKING TICKET", 330, 120, 28, DARKBLUE);
+    DrawText(("Ticket / Car No:  " + ticketNumbers[i]).c_str(), 280, 180, 24, BLACK);
+    DrawText(("Slot Number:  " + slotName(assignedSlots[i])).c_str(), 280, 225, 24, BLACK);
+    DrawText(("Time Booked:  " + timeText(entryTimes[i])).c_str(), 280, 270, 24, BLACK);   
+    DrawText(("Date:  " + entryDates[i]).c_str(), 280, 315, 24, BLACK);
+
+    DrawText(("Back to the menu in " + to_string(secondsLeft) + " seconds").c_str(), 300, 410, 24, MAROON);  // Timer changes as screen is redrawn 60 times a second
+}
