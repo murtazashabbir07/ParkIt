@@ -29,6 +29,6 @@ int main(){
     // It can only store strings like "hello"
     // but not "hello" + "How are you"
 
-    
+    // Learn how coordinates are calculated (especially in loop)
     return 0;
 }

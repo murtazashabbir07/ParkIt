@@ -599,12 +599,12 @@ void drawViewScreen(){
     drawTextBox(100, 130, typed);
     if (button("Show My Ticket", 100, 200, 220)){
         int index = findCar(typed);
-        if (typed == ""){
+        if (typed == "") {
             message = "Please type your car number first.";
-        }else if (index == -1){
+        } else if (index == -1) {
             message = "No ticket found for " + typed + ".";
 
-        }else{
+        } else {
             showTicket(index);                   // the same 10-second ticket (Part 2)
         }
     }
@@ -671,8 +671,30 @@ void drawCalcScreen(){
     billFare = calculateFare(billHours, row == 0, lotRevenue);
     parkingGrid[row][col] = emptyValue(row);     // free the bay (green or blue again)
     removeCar(i);
-    addToLog("EXIT  | " + billCar + " | " + billSlot + " | " + billDate + " " + billBooked + " -> " + billExit + " | " + moneyText(billFare));
+    addToLog("EXIT  | " + billCar + " | " + billSlot + " | " + billDate + " " + billBooked + " -> " + billExit + " | " + moneyText(billFare));  // Stored in "tickets_log"
     saveData();
     receiptStart = time(0);          // To show the receipt screen for exactly 10 seconds
     currentScreen = SCREEN_RECEIPT;
+}
+
+//                                            Final receipt screen
+void drawReceiptScreen() {
+    int secondsLeft = SHOW_SECONDS - (int)(time(0) - receiptStart);
+    if (secondsLeft <= 0) {
+        currentScreen = SCREEN_MAIN;
+        return;
+    }
+    drawTitle("Final Receipt");
+    string lines[7] = {"Ticket / Car No:  " + billCar, "Slot No:  " + billSlot,
+                        "Date:  " + billDate, "Time Booked:  " + billBooked,
+                        "Exit Time:  " + billExit, "Hours Billed:  " + to_string(billHours),
+                        "TOTAL FARE:  " + moneyText(billFare)};
+    for (int i = 0; i < 7; i++){
+        DrawText(lines[i].c_str(), 280, 90 + i * 45, 26, BLACK);  
+    }
+    DrawText("Thank you for parking with ParkIt!", 250, 420, 30, DARKGREEN);
+    DrawText(("Back to the menu in " + to_string(secondsLeft) + " seconds").c_str(), 300, 470, 22, MAROON);
+    if (button("Done", 430, 520, 120)){
+        currentScreen = SCREEN_MAIN;
+    }
 }
