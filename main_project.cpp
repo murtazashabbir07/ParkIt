@@ -333,6 +333,8 @@ void resetGrid(int grid[][COLS]){    // This function is used by the attendant t
 
 }
 
+// -----Car number entry, automatic (recursive) or manual slot choice, booking the bay and the 10-second ticket-----
+
 int    shownTicket = -1;             // index of the car whose ticket is shown
 time_t ticketStart = 0;              // when the ticket appeared
 
@@ -506,4 +508,171 @@ void drawTicketScreen(){
     DrawText(("Date:  " + entryDates[i]).c_str(), 280, 315, 24, BLACK);
 
     DrawText(("Back to the menu in " + to_string(secondsLeft) + " seconds").c_str(), 300, 410, 24, MAROON);  // Timer changes as screen is redrawn 60 times a second
+}
+
+// -----View Ticket, driver exit, "Calculating fare...", fare and receipt-----
+int    leavingCar = -1;              // index of the car that is leaving
+time_t calcStart  = 0;               // when "Calculating fare..." started
+time_t receiptStart = 0;             // when the receipt appeared
+// The bill is copied here, because the car is removed from the arrays first.
+string billCar, billSlot, billDate, billBooked, billExit;
+int    billHours = 0;
+double billFare  = 0;
+
+// the driver types in their car number and click's "Exit and Pay" or if driver want's to view ticket
+int findCar(string car){
+    string *ticketPtr = ticketNumbers;           // start at ticketNumbers[0]
+    for (int i = 0; i < carCount; i++){
+        if (*ticketPtr == car)
+            return i;
+        ticketPtr++;                             // move to the next car
+    }
+    return -1;
+}
+
+// Or the driver clicks the bay instead at "Driver Exit"
+int findCarInSlot(int slot){
+    int *slotPtr = assignedSlots;
+    for (int i = 0; i < carCount; i++){
+        if (*slotPtr == slot)
+            return i;
+        slotPtr++;
+    }
+    return -1;
+}
+
+// Removes a car: every car after it moves one place to the left
+void removeCar(int index){
+    for (int i = index; i < carCount - 1; i++){
+        ticketNumbers[i] = ticketNumbers[i + 1];
+        assignedSlots[i] = assignedSlots[i + 1];
+        entryTimes[i]    = entryTimes[i + 1];
+        entryDates[i]    = entryDates[i + 1];
+    }
+    carCount--;
+}
+
+double standardFare(double hours, double rate){
+    return hours * rate;
+}
+
+double disabledFare(double hours, double rate){   // never more than 8 hours
+    if (hours > 8)
+        hours = 8;
+    return hours * rate;
+}
+
+// Every started hour is charged, minimum 1 hour (entry, exit: by value)
+int billedHours(time_t entry, time_t exit) {
+    int seconds = (int)(exit - entry);
+    int hours = seconds / SECONDS_PER_HOUR;
+    if (seconds % SECONDS_PER_HOUR > 0){
+        hours++;
+    }
+    if (hours < 1){
+        hours = 1;
+    }
+    return hours;
+}
+
+// hours, disabledBay: pass by value.  totalRevenue: pass by reference.
+double calculateFare(int hours, bool disabledBay, double &totalRevenue){
+    double (*calcRatePtr)(double, double);       // FUNCTION POINTER
+    double rate;
+    if (disabledBay){
+        calcRatePtr = disabledFare;
+        rate = disabledRate;
+    } else {
+        calcRatePtr = standardFare;
+        rate = standardRate;
+    }
+    double fare = calcRatePtr(hours, rate);      // call through the pointer
+    totalRevenue = totalRevenue + fare;          // changes the real lotRevenue
+    return fare;
+}
+
+//                                                 View ticket screen
+void drawViewScreen(){
+    drawTitle("View Ticket");
+    DrawText("Type your ticket number (your car number):", 100, 90, 24, BLACK);
+    readKeys(typed, 10);
+    drawTextBox(100, 130, typed);
+    if (button("Show My Ticket", 100, 200, 220)){
+        int index = findCar(typed);
+        if (typed == ""){
+            message = "Please type your car number first.";
+        }else if (index == -1){
+            message = "No ticket found for " + typed + ".";
+
+        }else{
+            showTicket(index);                   // the same 10-second ticket (Part 2)
+        }
+    }
+    if (button("Back", 100, 270, 120)){
+        currentScreen = SCREEN_MAIN;
+    }
+}
+
+//                                                Driver Exit Screen
+void startExit(int index) {
+    leavingCar = index;                          // Stores the index of the leaving car in the global variable
+    calcStart = time(0);                         // Records the clock right now (to display "Calculating Fare..." for exactly 3 seconds)
+    message = "";
+    currentScreen = SCREEN_CALC;
+}
+
+void drawExitScreen(){
+    drawTitle("Driver Exit - type your car number OR click your red bay");
+    readKeys(typed, 10);
+    drawTextBox(MAP_X, 85, typed);
+    if (button("Exit and Pay", MAP_X + 320, 85, 200)){
+        int index = findCar(typed);
+        if (typed == ""){
+            message = "Please type your car number first.";
+        } else if (index == -1){
+            message = "No parked car with number " + typed + ".";
+        } else {
+            startExit(index);
+        }
+    }
+
+    int row = -1, col = -1;
+    if (drawMap(row, col)){
+        int index = findCarInSlot(row * COLS + col);
+        if (index == -1){
+            message = "Please click a RED (occupied) bay.";
+        } else{
+            startExit(index);
+        }
+    }
+    if (button("Back", MAP_X, 500, 120)){
+        currentScreen = SCREEN_MAIN;
+    }
+}
+
+//                                                      Calculating fare screen
+void drawCalcScreen(){
+    drawTitle("Driver Exit");
+    DrawText("Calculating fare...", 330, 250, 40, DARKBLUE);
+    if (time(0) - calcStart < CALC_SECONDS){
+        return;                                  // keep showing for 3 seconds
+    }
+    // The 3 seconds are over: make the bill
+    int i = leavingCar;
+    time_t exitTime = time(0);                   // automatic exit time
+    int row = assignedSlots[i] / COLS;
+    int col = assignedSlots[i] % COLS;
+    billCar = ticketNumbers[i];
+    billSlot = slotName(assignedSlots[i]);
+    billDate = entryDates[i];
+    billBooked = timeText(entryTimes[i]);
+    billExit = timeText(exitTime);
+    billHours = billedHours(entryTimes[i], exitTime);
+    billFare = calculateFare(billHours, row == 0, lotRevenue);
+    parkingGrid[row][col] = emptyValue(row);     // free the bay (green or blue again)
+    removeCar(i);
+    addToLog("EXIT  | " + billCar + " | " + billSlot + " | " + billDate + " " + billBooked + " -> " + billExit + " | " + moneyText(billFare));
+    saveData();
+    receiptStart = time(0);          // To show the receipt screen for exactly 10 seconds
+    currentScreen = SCREEN_RECEIPT;
 }
