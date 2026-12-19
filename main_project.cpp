@@ -333,7 +333,7 @@ void resetGrid(int grid[][COLS]){    // This function is used by the attendant t
 
 }
 
-// -----Car number entry, automatic (recursive) or manual slot choice, booking the bay and the 10-second ticket-----
+// Car number entry, automatic (recursive) or manual slot choice, booking the bay and the 10-second ticket
 
 int    shownTicket = -1;             // index of the car whose ticket is shown
 time_t ticketStart = 0;              // when the ticket appeared
