@@ -30,5 +30,7 @@ int main(){
     // but not "hello" + "How are you"
 
     // Learn how coordinates are calculated (especially in loop)
+
+    
     return 0;
 }
